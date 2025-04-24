@@ -1,6 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+// Configure the page to use dynamic rendering instead of static generation
+export const dynamic = 'force-dynamic';
+export const dynamicParams = true;
+
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 
@@ -18,12 +22,22 @@ import { DeleteOrderDialog } from '@/components/orders/DeleteOrderDialog';
 // Import UI components
 import { Card, CardContent } from '@/components/ui/card';
 
+// This is a wrapper component that doesn't use searchParams
 export default function OrdersPage() {
+  return (
+    <Suspense fallback={<div className="container py-8">Loading orders...</div>}>
+      <OrdersContent />
+    </Suspense>
+  );
+}
+
+// Inner component that uses searchParams safely within Suspense
+function OrdersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Initialize state from URL query parameters
-  const initStateFromUrl = () => {
+  // Initialize state from URL query parameters - wrapped in useCallback to prevent dependency changes
+  const initStateFromUrl = useCallback(() => {
     const page = parseInt(searchParams.get('page') || '1');
     const orderNo = searchParams.get('order_no');
     const startDate = searchParams.get('start_date');
@@ -45,7 +59,7 @@ export default function OrdersPage() {
       sortField: sortField || undefined,
       sortDirection: sortDir || undefined
     };
-  };
+  }, [searchParams]);
   
   const initialState = initStateFromUrl();
 
@@ -93,7 +107,7 @@ export default function OrdersPage() {
   }, [page, currentSearchParams, sortField, sortDirection, router]);
   
   // Fetch orders based on current page, search/filter parameters, and sorting
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     setLoading(true);
     setError(null);
     
@@ -131,7 +145,7 @@ export default function OrdersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, sortField, sortDirection, currentSearchParams]);
 
   // Listen for URL parameter changes (navigation actions)
   useEffect(() => {
@@ -156,13 +170,13 @@ export default function OrdersPage() {
       setSortField(urlState.sortField);
       setSortDirection(urlState.sortDirection);
     }
-  }, [searchParams]); // Only depend on searchParams changes
+  }, [searchParams, currentSearchParams, page, sortField, sortDirection, initStateFromUrl]); // Include all dependencies
   
   // Initial data fetch and when data dependencies change
   useEffect(() => {
     fetchOrders();
     updateUrl();
-  }, [page, currentSearchParams, sortField, sortDirection, updateUrl]);
+  }, [page, currentSearchParams, sortField, sortDirection, updateUrl, fetchOrders]);
 
   // Handle search by order number
   const handleSearch = (params: OrderSearchParams) => {

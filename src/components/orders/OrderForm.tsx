@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import React, { useEffect, useCallback } from 'react';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { format } from 'date-fns';
 import { Calendar as CalendarIcon, Plus, Trash2 } from 'lucide-react';
 
-import { Order, OrderProduct } from '@/types/order';
+import { Order } from '@/types/order';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -66,7 +66,7 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
       customer_name: initialData?.customer_name || '',
       order_date: initialData?.order_date ? new Date(initialData.order_date) : new Date(),
       grand_total: initialData?.grand_total || 0,
-      products: initialData?.products?.length 
+      products: initialData?.products?.length
         ? initialData.products.map(product => ({
             id: product.id,
             product_name: product.product_name,
@@ -91,9 +91,9 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
   const calculateSubtotal = (qty: number, price: number) => {
     return qty * price;
   };
-  
-  // Function to update subtotal and grand total
-  const updateTotals = () => {
+
+  // Function to update subtotal and grand total - memoized to avoid dependency cycles
+  const updateTotals = useCallback(() => {
     // Calculate grand total from all products
     const grandTotal = products.reduce((total, product) => {
       const qty = Number(product.qty) || 0;
@@ -102,42 +102,71 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
     }, 0);
 
     form.setValue('grand_total', grandTotal);
-  };
-  
+  }, [products, form]);
+
   // Calculate grand total whenever products change
   useEffect(() => {
     updateTotals();
-  }, [products]);
+  }, [products, updateTotals]);
 
   // Format currency for display
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('id-ID', { 
-      style: 'currency', 
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
       currency: 'IDR',
-      minimumFractionDigits: 0 
+      minimumFractionDigits: 0
     }).format(amount);
   };
 
   // Handle form submission
   const handleSubmit = (values: OrderFormValues) => {
-    // Format data for API - remove subtotal and grand_total as they're calculated by backend
-    const { grand_total, ...orderWithoutGrandTotal } = values;
+    // First format products with all fields (including subtotal) for local use
+    const formattedProducts = values.products.map(product => {
+      const qty = Number(product.qty);
+      const price = Number(product.price);
+      const subtotal = qty * price;
+      
+      return {
+        id: product.id,
+        product_name: product.product_name,
+        qty: qty,
+        price: price,
+        subtotal: subtotal
+      };
+    });
     
-    const orderData: Order = {
-      ...orderWithoutGrandTotal,
+    // Calculate the grand total for local use
+    const calculatedGrandTotal = formattedProducts.reduce((total, product) => {
+      return total + product.subtotal;
+    }, 0);
+
+    // Create a complete Order object with all fields for TypeScript satisfaction
+    const completeOrderData: Order = {
+      id: values.id,
+      customer_name: values.customer_name,
       order_date: format(values.order_date, 'yyyy-MM-dd'),
-      products: values.products.map(product => {
-        // Remove subtotal from each product
-        const { subtotal, ...productWithoutSubtotal } = product;
-        return {
-          ...productWithoutSubtotal,
-          qty: Number(product.qty),
-          price: Number(product.price),
-        };
-      }),
+      grand_total: calculatedGrandTotal,
+      products: formattedProducts,
+    };
+    
+    // Now prepare the API payload by removing fields that should be calculated on the server
+    // The backend validation schema doesn't allow subtotal or grand_total
+    const apiPayload = {
+      id: completeOrderData.id,
+      customer_name: completeOrderData.customer_name,
+      order_date: completeOrderData.order_date,
+      products: completeOrderData.products.map(product => ({
+        id: product.id,
+        product_name: product.product_name,
+        qty: product.qty,
+        price: product.price
+        // subtotal is intentionally omitted as it's calculated by the backend
+      }))
+      // grand_total is intentionally omitted as it's calculated by the backend
     };
 
-    onSubmit(orderData);
+    // Send the API-compatible payload to the parent component
+    onSubmit(apiPayload as Order);
   };
 
   // Add new product row
@@ -234,7 +263,7 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
                       )}
                     />
                   </TableCell>
-                  
+
                   {/* Quantity */}
                   <TableCell>
                     <FormField
@@ -243,10 +272,10 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input 
-                              {...field} 
-                              type="number" 
-                              min="1" 
+                            <Input
+                              {...field}
+                              type="number"
+                              min="1"
                               onChange={(e) => {
                                 field.onChange(e);
                                 const qty = Number(e.target.value) || 0;
@@ -262,7 +291,7 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
                       )}
                     />
                   </TableCell>
-                  
+
                   {/* Price */}
                   <TableCell>
                     <FormField
@@ -271,10 +300,10 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input 
-                              {...field} 
-                              type="number" 
-                              min="0" 
+                            <Input
+                              {...field}
+                              type="number"
+                              min="0"
                               onChange={(e) => {
                                 field.onChange(e);
                                 const price = Number(e.target.value) || 0;
@@ -290,16 +319,16 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
                       )}
                     />
                   </TableCell>
-                  
+
                   {/* Subtotal (Read-only) */}
                   <TableCell>
-                    <Input 
-                      value={formatCurrency(products[index]?.subtotal || 0)} 
-                      readOnly 
+                    <Input
+                      value={formatCurrency(products[index]?.subtotal || 0)}
+                      readOnly
                       disabled
                     />
                   </TableCell>
-                  
+
                   {/* Delete Product Button */}
                   <TableCell>
                     <Button
@@ -341,15 +370,15 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
 
         {/* Form Actions */}
         <div className="flex justify-end space-x-4">
-          <Button 
-            type="button" 
-            variant="outline" 
+          <Button
+            type="button"
+            variant="outline"
             onClick={onCancel}
           >
             Cancel
           </Button>
-          <Button 
-            type="submit" 
+          <Button
+            type="submit"
             disabled={isSubmitting}
           >
             {isSubmitting ? 'Saving...' : 'Save Order'}

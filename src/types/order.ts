@@ -14,6 +14,7 @@ export interface Order {
   order_date: string | Date;
   grand_total: number;
   products: OrderProduct[];
+  product_count?: number; // Number of products in the order
   createdAt?: string;
   updatedAt?: string;
 }

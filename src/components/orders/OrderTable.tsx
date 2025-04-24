@@ -1,7 +1,7 @@
 import React from 'react';
 import { format } from 'date-fns';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, Edit, Trash2, Eye } from 'lucide-react';
+import { ArrowDown, ArrowUp, Edit, Trash2 } from 'lucide-react';
 
 import { Order } from '@/types/order';
 import {
@@ -173,7 +173,7 @@ export function OrderTable({
                     {formatCurrency(order.grand_total)}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    {order.product_count || 0} products
+                    {order.product_count ?? order.products.length} products
                   </div>
                 </TableCell>
                 <TableCell>

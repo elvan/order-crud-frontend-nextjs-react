@@ -13,7 +13,7 @@ interface OrderPaginationProps {
 
 const DOTS = '...';
 
-const usePagination = ({ currentPage, totalPages, siblingCount = 1 }) => {
+const usePagination = ({ currentPage, totalPages, siblingCount = 1 }: OrderPaginationProps) => {
   const paginationRange = React.useMemo(() => {
     const totalPageNumbers = siblingCount + 5;
 
@@ -61,7 +61,7 @@ export function OrderPagination({
   siblingCount = 1,
   showContent = true,
 }: OrderPaginationProps) {
-  const paginationRange = usePagination({ currentPage, totalPages, siblingCount });
+  const paginationRange = usePagination({ currentPage, totalPages, siblingCount, onPageChange });
 
   const handlePageChange = (pageNumber: number) => {
     onPageChange(pageNumber);
@@ -77,7 +77,7 @@ export function OrderPagination({
           <span className="font-medium">{totalPages}</span>
         </div>
       )}
-      
+
       <div className="flex items-center gap-1">
         <Button
           variant="outline"
@@ -89,7 +89,7 @@ export function OrderPagination({
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
-        
+
         <div className="flex items-center gap-1">
           {paginationRange.map((pageNumber, index) => {
             if (pageNumber === DOTS) {
@@ -103,14 +103,14 @@ export function OrderPagination({
                 </span>
               );
             }
-            
+
             return (
               <Button
                 key={pageNumber}
                 className={cn(
                   "h-8 w-8 rounded-md",
-                  pageNumber === currentPage 
-                    ? "bg-primary font-medium" 
+                  pageNumber === currentPage
+                    ? "bg-primary font-medium"
                     : "bg-background hover:bg-muted"
                 )}
                 variant={pageNumber === currentPage ? "default" : "outline"}
@@ -123,7 +123,7 @@ export function OrderPagination({
             );
           })}
         </div>
-        
+
         <Button
           variant="outline"
           size="icon"

@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Package, ShoppingCart } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 
 interface SidebarProps {
   className?: string;
@@ -28,14 +28,14 @@ export function Sidebar({ className }: SidebarProps) {
         <h2 className="text-xl font-bold mb-1 text-sidebar-foreground">Order CRUD</h2>
         <p className="text-sm text-sidebar-foreground/70">Manage your orders</p>
       </div>
-      
+
       <nav className="mt-6 space-y-1">
         {menuItems.map((item) => (
           <Link
             key={item.href}
             href={item.href}
             className={`flex items-center px-3 py-2 rounded-md transition-colors ${
-              item.active 
+              item.active
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground'
                 : 'text-sidebar-foreground hover:bg-sidebar-accent/50'
             }`}

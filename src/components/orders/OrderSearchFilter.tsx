@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, CalendarIcon, X } from 'lucide-react';
-import { format, isAfter, isBefore, addDays, subDays, parseISO } from 'date-fns';
+import { format, isAfter, isBefore, subDays, parseISO } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
