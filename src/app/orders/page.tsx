@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Download } from 'lucide-react';
@@ -8,10 +8,10 @@ import { toast } from 'sonner';
 
 import { OrderService } from '@/services/orderService';
 import { Order, OrdersResponse, OrderSearchParams } from '@/types/order';
-import { OrderTable } from '@/components/orders/OrderTable';
+import { OrderTable, SortDirection, SortField } from '@/components/orders/OrderTable';
 import { OrderSearchFilter } from '@/components/orders/OrderSearchFilter';
+import { OrderPagination } from '@/components/orders/OrderPagination';
 import { Button } from '@/components/ui/button';
-import { Pagination } from '@/components/ui/pagination';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,40 +27,104 @@ export default function OrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  // Initialize state from URL query parameters
+  const initStateFromUrl = () => {
+    const page = parseInt(searchParams.get('page') || '1');
+    const orderNo = searchParams.get('order_no');
+    const startDate = searchParams.get('start_date');
+    const endDate = searchParams.get('end_date');
+    const sortField = searchParams.get('sort') as SortField | null;
+    const sortDir = searchParams.get('dir') as SortDirection | null;
+    
+    let searchParamsObj: OrderSearchParams | null = null;
+    
+    if (orderNo) {
+      searchParamsObj = { order_no: orderNo };
+    } else if (startDate && endDate) {
+      searchParamsObj = { start_date: startDate, end_date: endDate };
+    }
+    
+    return {
+      page,
+      searchParams: searchParamsObj,
+      sortField: sortField || undefined,
+      sortDirection: sortDir || undefined
+    };
+  };
+  
+  const initialState = initStateFromUrl();
+
   // State
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [exportLoading, setExportLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initialState.page);
   const [totalPages, setTotalPages] = useState(1);
   const [totalOrders, setTotalOrders] = useState(0);
-  const [currentSearchParams, setCurrentSearchParams] = useState<OrderSearchParams | null>(null);
+  const [currentSearchParams, setCurrentSearchParams] = useState<OrderSearchParams | null>(initialState.searchParams);
   const [orderToDelete, setOrderToDelete] = useState<string | null>(null);
+  const [sortField, setSortField] = useState<SortField | undefined>(initialState.sortField);
+  const [sortDirection, setSortDirection] = useState<SortDirection | undefined>(initialState.sortDirection);
 
-  // Fetch orders based on current page and search/filter parameters
+  // Update URL based on current filters, sort, and pagination
+  const updateUrl = useCallback(() => {
+    const params = new URLSearchParams();
+    
+    // Add page if not page 1
+    if (page > 1) {
+      params.set('page', page.toString());
+    }
+    
+    // Add search or filter params
+    if (currentSearchParams?.order_no) {
+      params.set('order_no', currentSearchParams.order_no);
+    } else if (currentSearchParams?.start_date && currentSearchParams?.end_date) {
+      params.set('start_date', currentSearchParams.start_date);
+      params.set('end_date', currentSearchParams.end_date);
+    }
+    
+    // Add sort params
+    if (sortField) {
+      params.set('sort', sortField);
+      if (sortDirection) {
+        params.set('dir', sortDirection);
+      }
+    }
+    
+    // Update URL without refreshing the page
+    const url = params.toString() ? `?${params.toString()}` : '';
+    router.push(`/orders${url}`, { scroll: false });
+  }, [page, currentSearchParams, sortField, sortDirection, router]);
+  
+  // Fetch orders based on current page, search/filter parameters, and sorting
   const fetchOrders = async () => {
     setLoading(true);
     setError(null);
     
     try {
       let response: OrdersResponse;
+      const queryParams = { 
+        page,
+        sort_field: sortField,
+        sort_direction: sortDirection
+      };
       
       if (currentSearchParams?.order_no) {
         // Search by order number
         response = await OrderService.searchOrders({
           ...currentSearchParams,
-          page
+          ...queryParams
         });
       } else if (currentSearchParams?.start_date && currentSearchParams?.end_date) {
         // Filter by date range
         response = await OrderService.filterOrdersByDate({
           ...currentSearchParams,
-          page
+          ...queryParams
         });
       } else {
-        // Regular pagination
-        response = await OrderService.fetchOrders(page);
+        // Regular pagination with sorting
+        response = await OrderService.fetchOrders(queryParams);
       }
       
       setOrders(response.orders);
@@ -77,24 +141,39 @@ export default function OrdersPage() {
   // Initial data fetch and when dependencies change
   useEffect(() => {
     fetchOrders();
-  }, [page, currentSearchParams]);
+    updateUrl();
+  }, [page, currentSearchParams, sortField, sortDirection, updateUrl]);
 
   // Handle search by order number
   const handleSearch = (params: OrderSearchParams) => {
     setCurrentSearchParams(params);
     setPage(1);
+    // Reset sorting when searching
+    setSortField(undefined);
+    setSortDirection(undefined);
   };
 
   // Handle filter by date range
   const handleFilter = (params: OrderSearchParams) => {
     setCurrentSearchParams(params);
     setPage(1);
+    // Reset sorting when filtering
+    setSortField(undefined);
+    setSortDirection(undefined);
   };
 
   // Reset search/filter and show all orders
   const handleReset = () => {
     setCurrentSearchParams(null);
     setPage(1);
+    setSortField(undefined);
+    setSortDirection(undefined);
+  };
+
+  // Handle sorting when a column header is clicked
+  const handleSort = (field: SortField, direction: SortDirection) => {
+    setSortField(field);
+    setSortDirection(direction);
   };
 
   // Navigate to a specific page
@@ -207,15 +286,19 @@ export default function OrdersPage() {
         <>
           <OrderTable 
             orders={orders} 
-            onDelete={(id) => setOrderToDelete(id)} 
+            onDelete={(id) => setOrderToDelete(id)}
+            onSort={handleSort}
+            sortField={sortField}
+            sortDirection={sortDirection}
           />
           
           {totalPages > 1 && (
             <div className="mt-6 flex justify-center">
-              <Pagination
+              <OrderPagination
                 currentPage={page}
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
+                siblingCount={1}
               />
             </div>
           )}

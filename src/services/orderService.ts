@@ -1,4 +1,5 @@
 import { Order, OrdersResponse, OrderSearchParams } from '@/types/order';
+import { SortDirection, SortField } from '@/components/orders/OrderTable';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -7,10 +8,22 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
  */
 export const OrderService = {
   /**
-   * Fetch orders with pagination
+   * Fetch orders with pagination and sorting
    */
-  async fetchOrders(page: number = 1): Promise<OrdersResponse> {
-    const response = await fetch(`${API_URL}/orders?page=${page}`);
+  async fetchOrders(params: {
+    page?: number;
+    sort_field?: SortField;
+    sort_direction?: SortDirection;
+  } = {}): Promise<OrdersResponse> {
+    const { page = 1, sort_field, sort_direction } = params;
+    let url = `${API_URL}/orders?page=${page}`;
+    
+    // Add sorting parameters if provided
+    if (sort_field && sort_direction) {
+      url += `&sort=${sort_field}&dir=${sort_direction}`;
+    }
+    
+    const response = await fetch(url);
     
     if (!response.ok) {
       throw new Error('Failed to fetch orders');
@@ -89,17 +102,25 @@ export const OrderService = {
   },
 
   /**
-   * Search orders by order number
+   * Search orders by order number with sorting support
    */
-  async searchOrders(params: OrderSearchParams): Promise<OrdersResponse> {
+  async searchOrders(params: OrderSearchParams & {
+    sort_field?: SortField;
+    sort_direction?: SortDirection;
+  }): Promise<OrdersResponse> {
+    const { order_no, page = 1, sort_field, sort_direction } = params;
     let url = `${API_URL}/orders/search?`;
     
-    if (params.order_no) {
-      url += `order_no=${encodeURIComponent(params.order_no)}`;
+    if (order_no) {
+      url += `order_no=${encodeURIComponent(order_no)}`;
     }
     
-    if (params.page) {
-      url += `&page=${params.page}`;
+    // Add pagination
+    url += `&page=${page}`;
+    
+    // Add sorting parameters if provided
+    if (sort_field && sort_direction) {
+      url += `&sort=${sort_field}&dir=${sort_direction}`;
     }
     
     const response = await fetch(url);
@@ -112,17 +133,26 @@ export const OrderService = {
   },
 
   /**
-   * Filter orders by date range
+   * Filter orders by date range with sorting support
    */
-  async filterOrdersByDate(params: OrderSearchParams): Promise<OrdersResponse> {
-    if (!params.start_date || !params.end_date) {
+  async filterOrdersByDate(params: OrderSearchParams & {
+    sort_field?: SortField;
+    sort_direction?: SortDirection;
+  }): Promise<OrdersResponse> {
+    const { start_date, end_date, page = 1, sort_field, sort_direction } = params;
+    
+    if (!start_date || !end_date) {
       throw new Error('Start date and end date are required');
     }
     
-    let url = `${API_URL}/orders/filter?start_date=${encodeURIComponent(params.start_date)}&end_date=${encodeURIComponent(params.end_date)}`;
+    let url = `${API_URL}/orders/filter?start_date=${encodeURIComponent(start_date)}&end_date=${encodeURIComponent(end_date)}`;
     
-    if (params.page) {
-      url += `&page=${params.page}`;
+    // Add pagination
+    url += `&page=${page}`;
+    
+    // Add sorting parameters if provided
+    if (sort_field && sort_direction) {
+      url += `&sort=${sort_field}&dir=${sort_direction}`;
     }
     
     const response = await fetch(url);
