@@ -84,24 +84,30 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
     name: 'products',
   });
 
-  // Watch products to calculate subtotals and grand total
+  // Watch products to calculate grand total
   const products = form.watch('products');
 
-  // Calculate subtotals and grand total
-  useEffect(() => {
-    // Update subtotals for all products
-    products.forEach((product, index) => {
-      const subtotal = product.qty * product.price;
-      form.setValue(`products.${index}.subtotal`, subtotal);
-    });
-
-    // Calculate grand total
+  // Function to calculate subtotal for a single product
+  const calculateSubtotal = (qty: number, price: number) => {
+    return qty * price;
+  };
+  
+  // Function to update subtotal and grand total
+  const updateTotals = () => {
+    // Calculate grand total from all products
     const grandTotal = products.reduce((total, product) => {
-      return total + (product.qty * product.price);
+      const qty = Number(product.qty) || 0;
+      const price = Number(product.price) || 0;
+      return total + (qty * price);
     }, 0);
 
     form.setValue('grand_total', grandTotal);
-  }, [products, form]);
+  };
+  
+  // Calculate grand total whenever products change
+  useEffect(() => {
+    updateTotals();
+  }, [products]);
 
   // Format currency for display
   const formatCurrency = (amount: number) => {
@@ -114,19 +120,21 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
 
   // Handle form submission
   const handleSubmit = (values: OrderFormValues) => {
-    // Format data for API
+    // Format data for API - remove subtotal and grand_total as they're calculated by backend
+    const { grand_total, ...orderWithoutGrandTotal } = values;
+    
     const orderData: Order = {
-      ...values,
+      ...orderWithoutGrandTotal,
       order_date: format(values.order_date, 'yyyy-MM-dd'),
-      products: values.products.map(product => ({
-        ...product,
-        qty: Number(product.qty),
-        price: Number(product.price),
-        subtotal: Number(product.qty) * Number(product.price),
-      })),
-      grand_total: values.products.reduce((total, product) => {
-        return total + (Number(product.qty) * Number(product.price));
-      }, 0),
+      products: values.products.map(product => {
+        // Remove subtotal from each product
+        const { subtotal, ...productWithoutSubtotal } = product;
+        return {
+          ...productWithoutSubtotal,
+          qty: Number(product.qty),
+          price: Number(product.price),
+        };
+      }),
     };
 
     onSubmit(orderData);
@@ -135,6 +143,8 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
   // Add new product row
   const addProduct = () => {
     append({ product_name: '', qty: 1, price: 0, subtotal: 0 });
+    // Force update totals after adding a new product
+    setTimeout(() => updateTotals(), 0);
   };
 
   return (
@@ -233,7 +243,19 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input {...field} type="number" min="1" />
+                            <Input 
+                              {...field} 
+                              type="number" 
+                              min="1" 
+                              onChange={(e) => {
+                                field.onChange(e);
+                                const qty = Number(e.target.value) || 0;
+                                const price = Number(form.getValues(`products.${index}.price`)) || 0;
+                                const subtotal = calculateSubtotal(qty, price);
+                                form.setValue(`products.${index}.subtotal`, subtotal);
+                                updateTotals();
+                              }}
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -249,7 +271,19 @@ export function OrderForm({ initialData, onSubmit, onCancel, isSubmitting = fals
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input {...field} type="number" min="0" />
+                            <Input 
+                              {...field} 
+                              type="number" 
+                              min="0" 
+                              onChange={(e) => {
+                                field.onChange(e);
+                                const price = Number(e.target.value) || 0;
+                                const qty = Number(form.getValues(`products.${index}.qty`)) || 0;
+                                const subtotal = calculateSubtotal(qty, price);
+                                form.setValue(`products.${index}.subtotal`, subtotal);
+                                updateTotals();
+                              }}
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

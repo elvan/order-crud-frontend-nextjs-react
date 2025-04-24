@@ -1,27 +1,22 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Plus, Download } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { OrderService } from '@/services/orderService';
 import { Order, OrdersResponse, OrderSearchParams } from '@/types/order';
-import { OrderTable, SortDirection, SortField } from '@/components/orders/OrderTable';
+import { SortDirection, SortField } from '@/components/orders/OrderTable';
 import { OrderSearchFilter } from '@/components/orders/OrderSearchFilter';
-import { OrderPagination } from '@/components/orders/OrderPagination';
-import { Button } from '@/components/ui/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { OrdersHeader } from '@/components/orders/OrdersHeader';
+import { OrderFilterStatus } from '@/components/orders/OrderFilterStatus';
+import { OrderLoadingState } from '@/components/orders/OrderLoadingState';
+import { OrderErrorState } from '@/components/orders/OrderErrorState';
+import { OrdersTableContainer } from '@/components/orders/OrdersTableContainer';
+import { DeleteOrderDialog } from '@/components/orders/DeleteOrderDialog';
+
+// Import UI components
+import { Card, CardContent } from '@/components/ui/card';
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -138,7 +133,32 @@ export default function OrdersPage() {
     }
   };
 
-  // Initial data fetch and when dependencies change
+  // Listen for URL parameter changes (navigation actions)
+  useEffect(() => {
+    const urlState = initStateFromUrl();
+    
+    // Only update state if URL params don't match current state
+    // This prevents unnecessary re-renders
+    const shouldUpdateState = (
+      // Compare actual URL params with current state
+      (urlState.searchParams?.order_no !== currentSearchParams?.order_no) ||
+      (urlState.searchParams?.start_date !== currentSearchParams?.start_date) ||
+      (urlState.searchParams?.end_date !== currentSearchParams?.end_date) ||
+      (urlState.page !== page) ||
+      (urlState.sortField !== sortField) ||
+      (urlState.sortDirection !== sortDirection)
+    );
+    
+    if (shouldUpdateState) {
+      // Reset all state to match URL
+      setPage(urlState.page);
+      setCurrentSearchParams(urlState.searchParams);
+      setSortField(urlState.sortField);
+      setSortDirection(urlState.sortDirection);
+    }
+  }, [searchParams]); // Only depend on searchParams changes
+  
+  // Initial data fetch and when data dependencies change
   useEffect(() => {
     fetchOrders();
     updateUrl();
@@ -260,116 +280,60 @@ export default function OrdersPage() {
   };
 
   return (
-    <div className="container py-10">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold">Orders</h1>
-        <div className="flex space-x-2">
-          <Button 
-            variant="outline" 
-            onClick={handleExport} 
-            disabled={exportLoading}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            {exportLoading ? 'Exporting...' : 'Export Excel'}
-          </Button>
-          <Link href="/orders/new" passHref>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              New Order
-            </Button>
-          </Link>
-        </div>
-      </div>
+    <div className="container py-8 space-y-8">
+      {/* Page Header with Title and Action Buttons */}
+      <OrdersHeader 
+        onExport={handleExport} 
+        exportLoading={exportLoading} 
+      />
 
-      <div className="mb-6">
-        <OrderSearchFilter 
-          onSearch={handleSearch} 
-          onFilter={handleFilter}
-          initialValues={{
-            start_date: currentSearchParams?.start_date,
-            end_date: currentSearchParams?.end_date
-          }}
-        />
-        
-        {currentSearchParams && (
-          <div className="mt-4 flex items-center">
-            <span className="text-sm text-muted-foreground">
-              {currentSearchParams.order_no 
-                ? `Searching for: "${currentSearchParams.order_no}"` 
-                : currentSearchParams.start_date && currentSearchParams.end_date
-                ? `Filtering by date: ${currentSearchParams.start_date} to ${currentSearchParams.end_date}`
-                : ''}
-            </span>
-            <Button 
-              variant="link" 
-              size="sm" 
-              onClick={handleReset} 
-              className="ml-2"
-            >
-              Clear
-            </Button>
+      <Card>
+        <CardContent className="pt-6">
+          {/* Search and Filter Controls */}
+          <div className="mb-6">
+            <OrderSearchFilter 
+              onSearch={handleSearch} 
+              onFilter={handleFilter}
+              initialValues={{
+                start_date: currentSearchParams?.start_date,
+                end_date: currentSearchParams?.end_date
+              }}
+            />
+            
+            {/* Display active filters/search status */}
+            <OrderFilterStatus 
+              searchParams={currentSearchParams} 
+              onReset={handleReset} 
+            />
           </div>
-        )}
-      </div>
-
-      {error ? (
-        <div className="bg-destructive/10 text-destructive p-4 rounded-md mb-6">
-          {error}
-        </div>
-      ) : loading ? (
-        <div className="h-72 flex items-center justify-center">
-          <div className="flex flex-col items-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-            <p className="mt-4 text-muted-foreground">Loading orders...</p>
-          </div>
-        </div>
-      ) : (
-        <>
-          <OrderTable 
-            orders={orders} 
-            onDelete={(id) => setOrderToDelete(id)}
-            onSort={handleSort}
-            sortField={sortField}
-            sortDirection={sortDirection}
-          />
           
-          {totalPages > 1 && (
-            <div className="mt-6 flex justify-center">
-              <OrderPagination
-                currentPage={page}
-                totalPages={totalPages}
-                onPageChange={handlePageChange}
-                siblingCount={1}
-              />
-            </div>
+          {/* Content based on state: Error, Loading, or Data */}
+          {error ? (
+            <OrderErrorState message={error} />
+          ) : loading ? (
+            <OrderLoadingState />
+          ) : (
+            <OrdersTableContainer 
+              orders={orders}
+              totalOrders={totalOrders}
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={handlePageChange}
+              onDelete={(id) => setOrderToDelete(id)}
+              onSort={handleSort}
+              sortField={sortField}
+              sortDirection={sortDirection}
+            />
           )}
-          
-          <div className="mt-4 text-sm text-muted-foreground text-center">
-            Showing {orders.length} of {totalOrders} orders
-          </div>
-        </>
-      )}
+        </CardContent>
+      </Card>
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={!!orderToDelete} onOpenChange={(open) => !open && setOrderToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the order and all its products.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteOrderDialog 
+        isOpen={!!orderToDelete} 
+        onOpenChange={(open) => !open && setOrderToDelete(null)}
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   );
 }
