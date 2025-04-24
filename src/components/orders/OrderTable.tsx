@@ -45,13 +45,18 @@ export function OrderTable({
   // Handle sorting when a column header is clicked
   const handleSort = (field: SortField) => {
     if (!onSort) return;
+    
+    // Debug sorting clicks
+    console.log('OrderTable: handleSort called', field, sortField, sortDirection);
 
     // If already sorting by this field, toggle direction
     if (sortField === field) {
       const newDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+      console.log('OrderTable: toggling direction to', newDirection);
       onSort(field, newDirection);
     } else {
       // Default to ascending for new sort field
+      console.log('OrderTable: new sort field, setting to asc');
       onSort(field, 'asc');
     }
   };
@@ -75,9 +80,9 @@ export function OrderTable({
             <TableHead
               className={cn(
                 "whitespace-nowrap font-medium text-foreground/80",
-                onSort && "cursor-pointer hover:text-primary transition-colors"
+                onSort && "cursor-pointer hover:text-primary transition-colors group"
               )}
-              onClick={() => onSort && handleSort('order_no')}
+              onClick={() => handleSort('order_no')}
             >
               <div className="flex items-center gap-1.5">
                 Order Number
@@ -87,9 +92,9 @@ export function OrderTable({
             <TableHead
               className={cn(
                 "font-medium text-foreground/80",
-                onSort && "cursor-pointer hover:text-primary transition-colors"
+                onSort && "cursor-pointer hover:text-primary transition-colors group"
               )}
-              onClick={() => onSort && handleSort('customer_name')}
+              onClick={() => handleSort('customer_name')}
             >
               <div className="flex items-center gap-1.5">
                 Customer Name
@@ -99,9 +104,9 @@ export function OrderTable({
             <TableHead
               className={cn(
                 "font-medium text-foreground/80",
-                onSort && "cursor-pointer hover:text-primary transition-colors"
+                onSort && "cursor-pointer hover:text-primary transition-colors group"
               )}
-              onClick={() => onSort && handleSort('order_date')}
+              onClick={() => handleSort('order_date')}
             >
               <div className="flex items-center gap-1.5">
                 Order Date
@@ -111,9 +116,9 @@ export function OrderTable({
             <TableHead
               className={cn(
                 "font-medium text-foreground/80 text-right",
-                onSort && "cursor-pointer hover:text-primary transition-colors"
+                onSort && "cursor-pointer hover:text-primary transition-colors group"
               )}
-              onClick={() => onSort && handleSort('grand_total')}
+              onClick={() => handleSort('grand_total')}
             >
               <div className="flex items-center justify-end gap-1.5">
                 Grand Total
