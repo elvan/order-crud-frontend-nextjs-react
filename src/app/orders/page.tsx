@@ -247,7 +247,11 @@ export default function OrdersPage() {
       <div className="mb-6">
         <OrderSearchFilter 
           onSearch={handleSearch} 
-          onFilter={handleFilter} 
+          onFilter={handleFilter}
+          initialValues={{
+            start_date: currentSearchParams?.start_date,
+            end_date: currentSearchParams?.end_date
+          }}
         />
         
         {currentSearchParams && (
