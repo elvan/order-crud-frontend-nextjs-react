@@ -167,13 +167,32 @@ export const OrderService = {
   /**
    * Export orders to Excel
    */
-  async exportOrdersToExcel(): Promise<Blob> {
-    const response = await fetch(`${API_URL}/orders/export/excel`);
+  exportOrdersToExcel: async (params?: { 
+    order_no?: string; 
+    start_date?: string; 
+    end_date?: string; 
+    sort?: string; 
+    dir?: string; 
+  }): Promise<Blob> => {
+    // Construct query string from params
+    const queryParams = new URLSearchParams();
     
-    if (!response.ok) {
-      throw new Error('Failed to export orders to Excel');
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value) queryParams.append(key, value);
+      });
     }
     
-    return response.blob();
-  }
+    const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';
+    
+    const response = await fetch(`${API_URL}/orders/export/excel${queryString}`, {
+      method: 'GET',
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to export orders');
+    }
+
+    return await response.blob();
+  },
 };

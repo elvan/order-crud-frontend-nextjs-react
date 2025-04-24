@@ -197,18 +197,55 @@ export default function OrdersPage() {
     }
   };
 
-  // Handle export to Excel
+  // Handle export to Excel with current filter, search, and sorting parameters
   const handleExport = async () => {
     setExportLoading(true);
     
     try {
-      const blob = await OrderService.exportOrdersToExcel();
+      // Prepare export parameters based on current view state
+      const exportParams: {
+        order_no?: string;
+        start_date?: string;
+        end_date?: string;
+        sort?: string;
+        dir?: string;
+      } = {};
+
+      // Add search parameter if searching
+      if (currentSearchParams?.order_no) {
+        exportParams.order_no = currentSearchParams.order_no;
+      }
+
+      // Add date filter parameters if filtering by date
+      if (currentSearchParams?.start_date && currentSearchParams?.end_date) {
+        exportParams.start_date = currentSearchParams.start_date;
+        exportParams.end_date = currentSearchParams.end_date;
+      }
+
+      // Add sorting parameters if sorting is applied
+      if (sortField && sortDirection) {
+        exportParams.sort = sortField;
+        exportParams.dir = sortDirection;
+      }
+      
+      const blob = await OrderService.exportOrdersToExcel(exportParams);
+      
+      // Create a filename that includes filter info when applicable
+      let filename = 'orders_export';
+      if (currentSearchParams?.order_no) {
+        filename += `_search_${currentSearchParams.order_no}`;
+      } else if (currentSearchParams?.start_date && currentSearchParams?.end_date) {
+        const start = currentSearchParams.start_date.replace(/-/g, '');
+        const end = currentSearchParams.end_date.replace(/-/g, '');
+        filename += `_${start}_to_${end}`;
+      }
+      filename += `_${new Date().toISOString().split('T')[0]}.xlsx`;
       
       // Create a download link and trigger it
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `orders_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       link.remove();
